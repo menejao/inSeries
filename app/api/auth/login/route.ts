@@ -7,6 +7,7 @@ import { createSessionToken, getSessionCookieOptions, SESSION_COOKIE } from "@/l
 import { withApiObservability } from "@/lib/http/api-handler";
 import { checkRateLimit, getClientIdentifier } from "@/lib/rate-limit";
 import { incrementLogin } from "@/lib/metrics/service";
+import { trackProductEvent } from "@/lib/product-analytics/track";
 import { logger } from "@/lib/logger";
 import { getOrCreateRequestId } from "@/lib/observability/request-id";
 
@@ -62,6 +63,7 @@ async function loginHandler(request: Request) {
   });
 
   incrementLogin();
+  await trackProductEvent({ name: "login_completed", userId: user.id });
   logger.info("user_login", { requestId, route: "auth.login", userId: user.id });
 
   const response = NextResponse.json({ ok: true, next: user.mustChangePassword ? "/change-password" : "/" });

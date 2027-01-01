@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getApiUser } from "@/lib/auth/server";
 import { toggleEpisodeProgress } from "@/lib/progress/mutations";
 import { withApiObservability } from "@/lib/http/api-handler";
+import { trackFirstProductEvent, trackProductEvent } from "@/lib/product-analytics/track";
 
 const progressSchema = z.object({
   episodeId: z.string().min(1),
@@ -36,6 +37,11 @@ async function progressHandler(request: Request) {
   }
   if ("error" in progress) {
     return NextResponse.json({ error: progress.error }, { status: 400 });
+  }
+
+  if (payload.data.watched) {
+    await trackProductEvent({ name: "episode_marked", userId: user.id });
+    await trackFirstProductEvent(user.id, "first_episode_marked");
   }
 
   return NextResponse.json({ data: progress });

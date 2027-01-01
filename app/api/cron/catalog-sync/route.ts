@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { syncCoverage } from "@/lib/catalog/sync";
 import { withApiObservability } from "@/lib/http/api-handler";
+import { isAuthorizedCronRequest } from "@/lib/http/cron-auth";
 
 /**
  * Fase 12 (INSERIES-CATALOG-POPULATION-AND-EXPERIENCE-V3) — rotina periodica de atualizacao
@@ -11,12 +12,8 @@ import { withApiObservability } from "@/lib/http/api-handler";
  * sync:coverage`), so agora executando sozinha, todo dia.
  */
 async function cronHandler(request: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    }
+  if (!isAuthorizedCronRequest(request)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
   const summary = await syncCoverage();

@@ -8,6 +8,7 @@ import { createSessionToken, getSessionCookieOptions, SESSION_COOKIE } from "@/l
 import { withApiObservability } from "@/lib/http/api-handler";
 import { checkRateLimit, getClientIdentifier } from "@/lib/rate-limit";
 import { incrementRegistration } from "@/lib/metrics/service";
+import { trackProductEvent } from "@/lib/product-analytics/track";
 import { logger } from "@/lib/logger";
 import { getOrCreateRequestId } from "@/lib/observability/request-id";
 
@@ -65,9 +66,10 @@ async function registerHandler(request: Request) {
   });
 
   incrementRegistration();
+  await trackProductEvent({ name: "signup_completed", userId: user.id });
   logger.info("user_registered", { requestId, route: "auth.register", userId: user.id });
 
-  const response = NextResponse.json({ ok: true, next: "/" }, { status: 201 });
+  const response = NextResponse.json({ ok: true, next: "/onboarding" }, { status: 201 });
   response.cookies.set(SESSION_COOKIE, token, getSessionCookieOptions());
   return response;
 }

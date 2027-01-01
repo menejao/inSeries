@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { pauseInactiveSeriesForAllUsers } from "@/lib/progress/inactivity";
 import { promoteCompletedSeriesWithNewEpisodes } from "@/lib/progress/mutations";
 import { withApiObservability } from "@/lib/http/api-handler";
+import { isAuthorizedCronRequest } from "@/lib/http/cron-auth";
 
 /**
  * INSERIES-SERIES-STATUS-ENGINE-01 — daily job, same auth pattern as
@@ -13,12 +14,8 @@ import { withApiObservability } from "@/lib/http/api-handler";
  * series that gained a newly-aired episode (see promoteCompletedSeriesWithNewEpisodes).
  */
 async function cronHandler(request: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret) {
-    const authHeader = request.headers.get("authorization");
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    }
+  if (!isAuthorizedCronRequest(request)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
   const [pauseResult, promoteResult] = await Promise.all([pauseInactiveSeriesForAllUsers(), promoteCompletedSeriesWithNewEpisodes()]);

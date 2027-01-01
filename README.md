@@ -1,6 +1,24 @@
 # inSeries
 
-Plataforma social focada em series, web-first, mobile-first e preparada para instalacao via PWA.
+Plataforma social de acompanhamento de séries, em português: catálogo sincronizado do TMDb,
+progresso por episódio, calendário de lançamentos, listas, reviews, feed social, recomendações,
+gamificação, estatísticas/recap e painel admin.
+Web-first, mobile-first e instalável via PWA. Produção: https://in-series.vercel.app
+
+> **Como ler este README:** as primeiras seções são o guia atual (stack, ambiente local, comandos
+> e segurança). O restante é o registro histórico das sprints de desenvolvimento — útil como
+> memória do projeto, mas nem tudo ali reflete o estado atual. Documentos de produto e operação
+> ficam em [`docs/`](docs/).
+
+## Segurança (resumo operacional)
+
+- Nenhuma senha ou segredo fica no código. Seeds leem a senha do ambiente:
+  `ADMIN_SEED_PASSWORD` (admin) e `QA_SEED_PASSWORD` (contas de QA, só dev).
+- Os endpoints `/api/cron/*` exigem `Authorization: Bearer <CRON_SECRET>` e recusam tudo
+  quando `CRON_SECRET` não está definido (fail-closed). Defina-o na Vercel.
+- Migrations só pelos wrappers `npm run db:migrate:create` / `db:migrate:deploy`
+  (backup + shadow database + trava contra comando destrutivo) — ver `docs/database-migrations.md`.
+- CI (`.github/workflows/ci.yml`) roda lint, typecheck e testes unitários a cada push/PR.
 
 ## Stack
 
@@ -17,7 +35,7 @@ Plataforma social focada em series, web-first, mobile-first e preparada para ins
 2. Ajuste `AUTH_SECRET`, `NEXT_PUBLIC_APP_URL` e, se quiser catalogo real, `TMDB_API_KEY` ou `TMDB_ACCESS_TOKEN`. `DATABASE_URL` ja vem configurado para o Postgres do Docker Compose abaixo
 3. Suba o Postgres local: `docker compose up -d`
 4. Instale dependencias: `npm install`
-5. Aplique as migrations: `npx prisma migrate dev`
+5. Aplique as migrations pelos wrappers seguros: `npm run db:migrate:deploy` (nunca `prisma migrate dev`/`db push` direto — ver `docs/database-migrations.md`)
 6. Gere o Prisma Client: `npx prisma generate`
 7. Popule o catalogo minimo de teste (nao depende de TMDb): `npm run seed:dev`
 8. Rode o projeto: `npm run dev`
@@ -715,7 +733,7 @@ Area interna em `/admin` para gestao do catalogo, sincronizacoes, saude do siste
 npm run seed:admin
 ```
 
-Cria/atualiza um usuario fixo `admin@inseries.dev` / senha `admin12345` com `role: ADMIN`, usado tambem pelo smoke test.
+Cria/atualiza o usuario admin (`admin@inseries.dev` por padrao) com `role: ADMIN`, usado tambem pelo smoke test. A senha vem de `ADMIN_SEED_PASSWORD` no ambiente (minimo 12 caracteres) — nenhuma senha fica no codigo.
 
 ## Observabilidade e configuracao
 
@@ -3339,10 +3357,10 @@ permitida pelo ticket, e a mais segura contra "area grande em branco").
 
 - `npm install`: instala dependencias
 - `docker compose up -d`: sobe o Postgres local
-- `npx prisma migrate dev`: aplica migrations no banco local
+- `npm run db:migrate:deploy`: aplica migrations no banco local (wrapper seguro; nunca `prisma migrate dev` direto)
 - `npx prisma generate`: gera o Prisma Client
 - `npm run seed:dev`: popula catalogo de teste variado (5 series, status/genero/ano/popularidade/nota diferentes) para validar progresso, calendario e descoberta
-- `npm run seed:admin`: cria/atualiza o usuario admin de desenvolvimento (`admin@inseries.dev` / `admin12345`, `role: ADMIN`) usado no workspace `/admin` e no smoke test
+- `ADMIN_SEED_PASSWORD='...' npm run seed:admin`: cria/atualiza o usuario admin (`role: ADMIN`) usado no workspace `/admin` e no smoke test; a senha vem do ambiente e a troca e forcada no proximo login
 - `npm run seed:catalog`: executa seed do catalogo real via TMDb (opcional)
 - `npm run sync:popular [paginas]`: sincroniza series populares do TMDb (idempotente, registra `CatalogSyncRun`)
 - `npm run sync:series`: sincroniza detalhes/temporadas/episodios das series ja catalogadas
