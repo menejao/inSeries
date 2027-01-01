@@ -138,6 +138,10 @@ model User {
   // pede pra criar uma nova senha": setado pelo reset de senha do admin, limpo assim que o
   // usuario define a nova senha em /change-password. Nunca setado no cadastro normal.
   mustChangePassword      Boolean                  @default(false)
+  // Onboarding de 1 minuto: null = ainda nao concluiu (cadastro novo cai em /onboarding).
+  onboardingCompletedAt   DateTime?
+  // Streamings que o usuario assina ("meus streamings"), escolhidos no onboarding/configuracoes.
+  streamingProviders      String[]                 @default([])
   avatarUrl               String?
   bio                     String?
   role                    UserRole                 @default(USER)
@@ -191,6 +195,10 @@ model User {
   supportRequests         SupportRequest[]
   supporterStatus         UserSupporter?
   supporterPollVotes      SupporterPollVote[]
+  pushSubscriptions       PushSubscription[]
+  passwordResetTokens     PasswordResetToken[]
+  recapShares             RecapShare[]
+  productEvents           ProductEvent[]
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
 
@@ -810,128 +818,63 @@ model SupporterPollVote {
 /// first, more networks later). Nothing in packages/social-automation calls a real social
 /// network API yet or runs real AI generation; these models exist so the manual-review flow
 /// (draft -> approve -> publish) has somewhere real to persist state end-to-end.
-enum SocialContentStatus {
-  DRAFT
-  PENDING_APPROVAL
-  APPROVED
-  REJECTED
-  PUBLISHED
-  FAILED
-  ARCHIVED
+// Web Push (protocolo aberto, sem provedor pago): uma linha por navegador/dispositivo
+// que o usuario autorizou. Endpoint e a identidade da inscricao; 404/410 do push
+// service apaga a linha (ver lib/push/service.ts).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
-model SocialContent {
-  id             String                    @id @default(cuid())
-  type           String
-  title          String
-  description    String
-  status         SocialContentStatus       @default(DRAFT)
-  templateId     String?
-  template       SocialTemplate?           @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  publications   SocialPublication[]
-  history        SocialAutomationHistory[]
-  // INSERIES-SOCIAL-CONTENT-ENGINE-02 — content-engine payload/source metadata. All nullable so
-  // existing rows created by the manual generator (which never sets these) stay valid.
-  format         String?
-  sourceSeriesId String?
-  ctaId          String?
-  hookId         String?
-  payload        Json?
-  createdAt      DateTime                  @default(now())
-  updatedAt      DateTime                  @updatedAt
+// Analytics de funil proprio (sem provedor externo): eventos de produto com
+// nome controlado por allowlist no codigo. Sem PII em properties.
+model ProductEvent {
+  id          String   @id @default(cuid())
+  userId      String?
+  anonymousId String?
+  name        String
+  properties  Json?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
 
-  @@index([status, createdAt])
-  @@index([templateId])
-  @@index([format])
-  @@index([sourceSeriesId])
+  @@index([name, createdAt])
+  @@index([userId, name])
+  @@index([anonymousId, name])
 }
 
-enum SocialNetwork {
-  INSTAGRAM
+// Recuperacao de senha por e-mail (SMTP do proprio Gmail do operador).
+// So o hash do token fica no banco; o token cru vai apenas no link do e-mail.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
-/// INSERIES-INSTAGRAM-PUBLISHER-05 — UPLOADING e CANCELLED sao exigidos pelo ciclo real da Meta
-/// Graph API (criar media container -> publicar) e pela acao de cancelamento do painel. Nenhum
-/// valor pre-existente foi removido: SCHEDULED continua sendo o estado do fluxo "Aprovar e
-/// agendar" (ticket-03).
-enum SocialPublicationStatus {
-  PENDING
-  SCHEDULED
-  UPLOADING
-  PUBLISHING
-  PUBLISHED
-  FAILED
-  CANCELLED
-}
+// Recap publico opt-in: token aleatorio revogavel por periodo.
+model RecapShare {
+  id        String   @id @default(cuid())
+  userId    String
+  year      Int
+  month     Int?
+  token     String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 
-model SocialPublication {
-  id           String                    @id @default(cuid())
-  contentId    String
-  content      SocialContent             @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  network      SocialNetwork
-  caption      String
-  mediaRef     String?
-  scheduledFor DateTime
-  status       SocialPublicationStatus   @default(PENDING)
-  publishedAt  DateTime?
-  externalId   String?
-  /// INSERIES-INSTAGRAM-PUBLISHER-05 — contagem de tentativas de publicacao (retry rastreavel) e
-  /// mensagem de erro da ultima falha. `lastError` guarda SOMENTE mensagem ja mascarada pelo
-  /// publisher (utils/mask.ts) — nunca token, secret ou payload bruto da Graph API.
-  attempts     Int                       @default(0)
-  lastError    String?
-  history      SocialAutomationHistory[]
-  createdAt    DateTime                  @default(now())
-  updatedAt    DateTime                  @updatedAt
-
-  @@index([contentId])
-  @@index([network, status])
-  @@index([status, scheduledFor])
-}
-
-model SocialTemplate {
-  id        String          @id @default(cuid())
-  name      String
-  type      String
-  active    Boolean         @default(true)
-  contents  SocialContent[]
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-
-  @@index([type, active])
-}
-
-enum SocialAutomationAction {
-  CONTENT_GENERATED
-  TEMPLATE_RENDERED
-  MEDIA_GENERATED
-  PUBLISH_ATTEMPTED
-  PUBLISH_SUCCEEDED
-  PUBLISH_FAILED
-  RETRY_SCHEDULED
-  CONTENT_SELECTION_STARTED
-  CONTENT_CANDIDATES_ANALYZED
-  CONTENT_TOPIC_SELECTED
-  CONTENT_FALLBACK_APPLIED
-  CONTENT_REJECTED_SAFETY
-  CONTENT_SUBMITTED_FOR_APPROVAL
-  CONTENT_APPROVED
-  CONTENT_REJECTED
-}
-
-/// Append-only audit trail — every module in packages/social-automation writes here on every
-/// action (never silent). Nothing is ever deleted from this table.
-model SocialAutomationHistory {
-  id            String                 @id @default(cuid())
-  publicationId String?
-  publication   SocialPublication?     @relation(fields: [publicationId], references: [id], onDelete: SetNull)
-  contentId     String?
-  content       SocialContent?         @relation(fields: [contentId], references: [id], onDelete: SetNull)
-  action        SocialAutomationAction
-  detail        Json?
-  createdAt     DateTime               @default(now())
-
-  @@index([publicationId, createdAt])
-  @@index([contentId, createdAt])
-  @@index([action, createdAt])
+  @@unique([userId, year, month])
+  @@index([userId])
 }

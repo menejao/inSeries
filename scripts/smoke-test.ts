@@ -42,6 +42,8 @@ import { passesDetailBlacklist, passesListItemBlacklist } from "@/lib/discovery/
 import type { Series } from "@/lib/types";
 
 const BASE_URL = process.env.SMOKE_BASE_URL ?? "http://localhost:3000";
+// Senha do admin seedado — mesma variavel do scripts/seed-admin.ts, nunca hardcoded.
+const ADMIN_SEED_PASSWORD = process.env.ADMIN_SEED_PASSWORD ?? "";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -1631,10 +1633,10 @@ async function main() {
   const jarAdmin: CookieJar = { value: "" };
   const adminLogin = await request(jarAdmin, "/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ email: "admin@inseries.dev", password: "admin12345" })
+    body: JSON.stringify({ email: "admin@inseries.dev", password: ADMIN_SEED_PASSWORD })
   });
   check(
-    "login do admin de desenvolvimento funciona (rode `npm run seed:admin` antes do smoke test)",
+    "login do admin funciona (rode `ADMIN_SEED_PASSWORD=... npm run seed:admin` antes, com a mesma variavel no smoke test)",
     adminLogin.status === 200,
     adminLogin.body
   );

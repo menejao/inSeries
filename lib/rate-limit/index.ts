@@ -1,13 +1,15 @@
 import { config } from "@/lib/config";
 
-export type RateLimitBucket = "login" | "register" | "search" | "sync" | "admin";
+export type RateLimitBucket = "login" | "register" | "search" | "sync" | "admin" | "product-events" | "password-reset";
 
 const LIMITS: Record<RateLimitBucket, { max: number; windowMs: number }> = {
   login: { max: 10, windowMs: 60_000 },
   register: { max: 5, windowMs: 60_000 },
   search: { max: 60, windowMs: 60_000 },
   sync: { max: 5, windowMs: 60_000 },
-  admin: { max: 120, windowMs: 60_000 }
+  admin: { max: 120, windowMs: 60_000 },
+  "product-events": { max: 60, windowMs: 60_000 },
+  "password-reset": { max: 5, windowMs: 15 * 60_000 }
 };
 
 type WindowState = { count: number; resetAt: number };
