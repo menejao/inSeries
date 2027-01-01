@@ -9,6 +9,8 @@ prisma/dev.db
 tsconfig.tsbuildinfo
 .vercel
 .env*
+!.env.example
+.npm-cache/
 /test-results/
 /playwright-report/
 /blob-report/
