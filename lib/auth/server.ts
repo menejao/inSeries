@@ -33,7 +33,8 @@ export const getCurrentUser = cache(async function getCurrentUser() {
       role: true,
       // INSERIES-DASHBOARD-PREMIUM-01 (Fase 3) — "tempo desde o ultimo acesso" on the
       // Dashboard greeting; already maintained by the login route, never written here.
-      lastLoginAt: true
+      lastLoginAt: true,
+      onboardingCompletedAt: true
     }
   });
 });

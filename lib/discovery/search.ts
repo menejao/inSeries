@@ -23,6 +23,8 @@ export type SeriesDiscoveryParams = {
   year?: number;
   tag?: string;
   provider?: string;
+  /** Qualquer um destes streamings (filtro "nos meus streamings"). */
+  providers?: string[];
   country?: string;
   language?: string;
   keyword?: string;
@@ -202,6 +204,16 @@ function matchesMock(series: (typeof mockSeries)[number], params: SeriesDiscover
     return false;
   }
 
+  if (
+    params.providers &&
+    params.providers.length > 0 &&
+    !series.watchProviders.some((provider) =>
+      params.providers?.some((mine) => mine.toLowerCase() === provider.toLowerCase())
+    )
+  ) {
+    return false;
+  }
+
   if (params.country && !series.originCountry.some((country) => country.toLowerCase() === params.country?.toLowerCase())) {
     return false;
   }
@@ -260,6 +272,7 @@ export async function searchSeries(params: SeriesDiscoveryParams, userId?: strin
     ...(params.year ? { firstAirYear: params.year } : {}),
     ...(params.tag ? { collectionTags: { has: params.tag } } : {}),
     ...(params.provider ? { watchProviders: { has: params.provider } } : {}),
+    ...(params.providers && params.providers.length > 0 ? { watchProviders: { hasSome: params.providers } } : {}),
     ...(params.country ? { originCountry: { has: params.country } } : {}),
     ...(params.language ? { language: { equals: params.language, mode: "insensitive" } } : {}),
     ...(params.keyword ? { keywords: { has: params.keyword } } : {})

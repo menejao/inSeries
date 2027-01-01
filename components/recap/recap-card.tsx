@@ -4,10 +4,10 @@ import { StatTile } from "@/components/stats/stat-tile";
 import { InsightList } from "@/components/stats/insight-list";
 import { BarList } from "@/components/ui/bar-list";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { CalendarIcon, CheckCircleIcon, FilmIcon, ListIcon, SparklesIcon, StarIcon } from "@/components/ui/icons";
 import { formatEpisodeCode } from "@/lib/utils";
 import type { RecapData } from "@/lib/recap";
+import { RecapShareLinkButton } from "@/components/recap/recap-share-link-button";
 
 export function RecapCard({ recap }: { recap: RecapData }) {
   const genreItems = recap.genres.ranking.slice(0, 5).map((g) => ({ label: g.genre, value: g.episodeCount, percentage: g.percentage }));
@@ -136,15 +136,12 @@ export function RecapCard({ recap }: { recap: RecapData }) {
         </h2>
         <Card className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-ink">Compartilhamento publico em breve</p>
+            <p className="text-sm font-semibold text-ink">Compartilhar este recap</p>
             <p className="mt-1 text-xs text-subtle">
-              Este recap e privado. Um identificador interno ja foi preparado (<code>{recap.sharing.shareSlug}</code>) para uma futura tela
-              publica — nada e exposto ainda.
+              Publique um link com card pronto para WhatsApp, Instagram e X. Voce pode revogar quando quiser.
             </p>
           </div>
-          <Button variant="secondary" disabled>
-            Compartilhar (em breve)
-          </Button>
+          <RecapShareLinkButton year={recap.period.year} month={recap.period.month} />
         </Card>
       </section>
 
