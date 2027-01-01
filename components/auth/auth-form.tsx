@@ -143,6 +143,13 @@ export function AuthForm({ mode }: AuthFormProps) {
             </button>
           </div>
         </div>
+        {mode === "login" ? (
+          <p className="text-right text-sm">
+            <Link href="/forgot-password" className="link-accent">
+              Esqueci minha senha
+            </Link>
+          </p>
+        ) : null}
         <Button className="w-full" size="lg" disabled={isPending} loading={isPending}>
           {mode === "login" ? "Entrar" : "Criar conta"}
         </Button>

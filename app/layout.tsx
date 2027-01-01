@@ -19,13 +19,31 @@ import { ToastProvider } from "@/components/ui/toast";
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://in-series.vercel.app";
+const APP_DESCRIPTION =
+  "Acompanhe suas séries episódio por episódio: progresso, calendário de lançamentos, listas, reviews, estatísticas e recap do seu ano em séries.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(APP_URL),
   title: {
     default: "inSeries — acompanhe suas séries",
     template: "%s · inSeries"
   },
-  description: "Acompanhe suas series, episodio por episodio.",
+  description: APP_DESCRIPTION,
   applicationName: "inSeries",
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "inSeries",
+    title: "inSeries — acompanhe suas séries",
+    description: APP_DESCRIPTION,
+    url: APP_URL
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "inSeries — acompanhe suas séries",
+    description: APP_DESCRIPTION
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -48,6 +49,45 @@ import { SeriesJourneySection } from "@/components/series/series-journey-section
  * algorithm that already lives elsewhere. See README for the full Fase 1 audit and
  * per-section decisions.
  */
+/**
+ * SEO/compartilhamento: cada serie vira uma pagina indexavel e com card
+ * decente ao colar o link (WhatsApp/Instagram/X), em vez do titulo generico
+ * do site. Reusa o mesmo resumo do catalogo que a pagina ja busca.
+ */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const series = await getCatalogSeriesSummaryBySlug(id).catch(() => null);
+
+  if (!series) {
+    return { title: "Série não encontrada" };
+  }
+
+  const yearSuffix = series.year ? ` (${series.year})` : "";
+  const description = (series.overview || `Acompanhe ${series.title} episódio por episódio no inSeries.`).slice(0, 200);
+  const image = series.backdropUrl || series.posterUrl;
+
+  return {
+    title: `${series.title}${yearSuffix}`,
+    description,
+    alternates: { canonical: `/series/${series.slug}` },
+    openGraph: {
+      type: "video.tv_show",
+      locale: "pt_BR",
+      siteName: "inSeries",
+      title: `${series.title}${yearSuffix} · inSeries`,
+      description,
+      url: `/series/${series.slug}`,
+      images: image ? [{ url: image, alt: series.title }] : undefined
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${series.title}${yearSuffix} · inSeries`,
+      description,
+      images: image ? [image] : undefined
+    }
+  };
+}
+
 export default async function SeriesDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const series = await getCatalogSeriesSummaryBySlug(id);

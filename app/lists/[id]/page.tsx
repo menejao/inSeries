@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { ShareLinkButton } from "@/components/share/share-link-button";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -11,6 +13,34 @@ import { getCurrentUser } from "@/lib/auth/server";
 import { listCatalogSeries } from "@/lib/catalog/repository";
 import { getListWithItems } from "@/lib/social/lists";
 import { formatDate } from "@/lib/utils";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const list = await getListWithItems(id).catch(() => null);
+
+  if (!list || list.visibility !== "PUBLIC" || list.hiddenByAdminAt) {
+    return { title: "Lista", robots: { index: false, follow: false } };
+  }
+
+  const description =
+    list.description ??
+    `${list.items.length} ${list.items.length === 1 ? "série" : "séries"} selecionadas por @${list.user.username} no inSeries.`;
+
+  return {
+    title: list.title,
+    description,
+    alternates: { canonical: `/lists/${list.id}` },
+    openGraph: {
+      type: "website",
+      locale: "pt_BR",
+      siteName: "inSeries",
+      title: `${list.title} · inSeries`,
+      description,
+      url: `/lists/${list.id}`
+    },
+    twitter: { card: "summary_large_image", title: `${list.title} · inSeries`, description }
+  };
+}
 
 export default async function ListDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -37,9 +67,19 @@ export default async function ListDetailsPage({ params }: { params: Promise<{ id
             <p className="eyebrow">Lista</p>
             <h1 className="section-title">{list.title}</h1>
           </div>
-          <Badge variant={list.visibility === "PUBLIC" ? "secondary" : "default"}>
-            {list.visibility === "PUBLIC" ? "Publica" : "Privada"}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant={list.visibility === "PUBLIC" ? "secondary" : "default"}>
+              {list.visibility === "PUBLIC" ? "Publica" : "Privada"}
+            </Badge>
+            {list.visibility === "PUBLIC" && !list.hiddenByAdminAt ? (
+              <ShareLinkButton
+                url={`/lists/${list.id}`}
+                title={`${list.title} · inSeries`}
+                text={`Veja a lista "${list.title}" no inSeries`}
+                trackEndpoint={`/api/lists/${list.id}/share`}
+              />
+            ) : null}
+          </div>
         </div>
         {list.description ? <p className="section-copy">{list.description}</p> : null}
         <p className="text-xs text-subtle">

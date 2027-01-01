@@ -10,6 +10,7 @@ import { CatalogPagination } from "@/components/catalog/catalog-pagination";
 import { getCatalogFilterMetadata, searchSeries, type SeriesSortOption } from "@/lib/discovery/search";
 import { getUnifiedSearchResults } from "@/lib/catalog/unified-search";
 import { getCurrentUser } from "@/lib/auth/server";
+import { prisma } from "@/lib/db/prisma";
 
 const SORT_OPTIONS: SeriesSortOption[] = ["discovery", "popular", "latest", "title", "rating", "onair"];
 
@@ -25,6 +26,8 @@ type SeriesPageSearchParams = {
   keyword?: string;
   sort?: string;
   page?: string;
+  /** "1" = so series disponiveis nos streamings que o usuario assina. */
+  meus?: string;
 };
 
 /**
@@ -39,7 +42,7 @@ export default async function SeriesPage({ searchParams }: { searchParams: Promi
   const sort: SeriesSortOption = SORT_OPTIONS.includes(params.sort as SeriesSortOption) ? (params.sort as SeriesSortOption) : "discovery";
   const year = params.year ? Number(params.year) : undefined;
   const hasActiveFilters = Boolean(
-    params.genre || params.status || params.year || params.tag || params.provider || params.country || params.language
+    params.genre || params.status || params.year || params.tag || params.provider || params.country || params.language || params.meus === "1"
   );
   const page = params.page ? Number(params.page) : 1;
   const q = params.q?.trim();
@@ -47,6 +50,13 @@ export default async function SeriesPage({ searchParams }: { searchParams: Promi
   // Resolve user first (cached via React cache) so userId is available for the browse query
   const currentUser = await getCurrentUser();
   const userId = currentUser?.id;
+
+  const onlyMine = params.meus === "1" && Boolean(userId);
+  const myProviders =
+    onlyMine && userId
+      ? ((await prisma.user.findUnique({ where: { id: userId }, select: { streamingProviders: true } }).catch(() => null))
+          ?.streamingProviders ?? [])
+      : [];
 
   const [searchResult, browseResult, metadata] = await Promise.all([
     // Fase 4 (INSERIES-CATALOG-TRANSPARENT-SEARCH-AND-SILENT-IMPORT-01) — com termo de busca,
@@ -61,6 +71,7 @@ export default async function SeriesPage({ searchParams }: { searchParams: Promi
           year,
           tag: params.tag,
           provider: params.provider,
+          providers: onlyMine ? myProviders : undefined,
           country: params.country,
           language: params.language,
           keyword: params.keyword,
@@ -76,6 +87,7 @@ export default async function SeriesPage({ searchParams }: { searchParams: Promi
             year,
             tag: params.tag,
             provider: params.provider,
+            providers: onlyMine ? myProviders : undefined,
             country: params.country,
             language: params.language,
             keyword: params.keyword,
@@ -112,7 +124,33 @@ export default async function SeriesPage({ searchParams }: { searchParams: Promi
           metadata={metadata}
         />
         <CatalogSortSelect sort={sort} />
+        {userId ? (
+          <Link
+            href={onlyMine ? "/series" : "/series?meus=1"}
+            aria-pressed={onlyMine}
+            className={
+              onlyMine
+                ? "rounded-full border border-primary bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+                : "rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium text-ink hover:border-border-strong"
+            }
+          >
+            Nos meus streamings
+          </Link>
+        ) : null}
       </div>
+
+      {onlyMine && myProviders.length === 0 ? (
+        <p className="text-sm text-muted">
+          Você ainda não marcou os streamings que assina.{" "}
+          <Link href="/settings?tab=perfil" className="link-accent">
+            Marcar em Configurações
+          </Link>{" "}
+          para usar este filtro.
+        </p>
+      ) : null}
+      {onlyMine && myProviders.length > 0 ? (
+        <p className="text-sm text-muted">Mostrando só o que está em: {myProviders.join(", ")}.</p>
+      ) : null}
 
       <div className="space-y-6">
         {q ? (

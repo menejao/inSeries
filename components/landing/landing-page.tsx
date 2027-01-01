@@ -27,6 +27,7 @@ import {
   listPremiadas
 } from "@/lib/catalog/smart-lists";
 import { HERO_MIN_DISCOVERY_SCORE, HERO_POOL_SIZE } from "@/lib/catalog/hero-selection";
+import { TrackEvent } from "@/components/product-analytics/track-event";
 import type { Series } from "@/lib/types";
 import {
   BellIcon,
@@ -305,6 +306,7 @@ export async function LandingPage() {
 
   return (
     <div className="space-y-16">
+      <TrackEvent name="landing_viewed" />
       {/* Fase 2 — full-bleed breakout: LandingShell's max-w-7xl/px-* container is cancelled
           here (100vw via negative margin) and the shell's pt-24 header clearance (see
           landing-shell.tsx) is cancelled too (-mt-24), so the Hero's backdrop truly reaches

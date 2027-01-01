@@ -3,14 +3,16 @@ import { Tabs } from "@/components/ui/tabs";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { InstallAppButton } from "@/components/pwa/install-app-button";
+import { PushOptIn } from "@/components/push/push-opt-in";
+import { StreamingProvidersForm } from "@/components/settings/streaming-providers-form";
 import { ProfileDetailsForm } from "@/components/social/profile-details-form";
 import { ProfilePrivacyForm } from "@/components/social/profile-privacy-form";
 import { AutoPauseForm } from "@/components/social/auto-pause-form";
 import { requireUser } from "@/lib/auth/server";
 import { prisma } from "@/lib/db/prisma";
 
-type SettingsTab = "perfil" | "privacidade" | "aparencia" | "conta";
-const VALID_TABS: SettingsTab[] = ["perfil", "privacidade", "aparencia", "conta"];
+type SettingsTab = "perfil" | "privacidade" | "notificacoes" | "aparencia" | "conta";
+const VALID_TABS: SettingsTab[] = ["perfil", "privacidade", "notificacoes", "aparencia", "conta"];
 
 /**
  * Fase 19 (INSERIES-PRODUCT-EXPERIENCE-REVOLUTION-01) — "Não criar uma única página longa com
@@ -38,7 +40,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       showReviews: true,
       showActivity: true,
       autoPauseInactiveSeries: true,
-      autoPauseInactiveDays: true
+      autoPauseInactiveDays: true,
+      streamingProviders: true
     }
   });
 
@@ -54,6 +57,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         items={[
           { href: "/settings", label: "Perfil" },
           { href: "/settings?tab=privacidade", label: "Privacidade" },
+          { href: "/settings?tab=notificacoes", label: "Notificacoes" },
           { href: "/settings?tab=aparencia", label: "Aparencia" },
           { href: "/settings/data", label: "Dados" },
           { href: "/settings?tab=conta", label: "Conta" }
@@ -68,6 +72,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="mt-1 section-copy">Nome, username, bio e avatar sao aplicados ao seu perfil publico.</p>
             <div className="mt-5">
               <ProfileDetailsForm initial={fullUser} />
+            </div>
+          </Card>
+
+          <Card>
+            <h2 className="text-lg font-semibold text-ink">Meus streamings</h2>
+            <p className="mt-1 section-copy">
+              Marque os streamings que voce assina para filtrar o catalogo pelo que esta disponivel neles.
+            </p>
+            <div className="mt-5">
+              <StreamingProvidersForm initial={fullUser.streamingProviders} />
             </div>
           </Card>
 
@@ -91,6 +105,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <p className="mt-1 section-copy">Controle o que aparece no seu perfil publico.</p>
           <div className="mt-5">
             <ProfilePrivacyForm initial={fullUser} />
+          </div>
+        </Card>
+      ) : null}
+
+      {tab === "notificacoes" ? (
+        <Card>
+          <h2 className="text-lg font-semibold text-ink">Aviso de episodio novo</h2>
+          <p className="mt-1 section-copy">
+            Um aviso por dia, no maximo, quando sair episodio novo de uma serie que voce acompanha. A inscricao e
+            por dispositivo: ative em cada aparelho que quiser receber.
+          </p>
+          <div className="mt-5">
+            <PushOptIn />
           </div>
         </Card>
       ) : null}
